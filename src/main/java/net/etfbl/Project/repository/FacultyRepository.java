@@ -1,0 +1,14 @@
+
+package net.etfbl.Project.repository;
+
+import net.etfbl.Project.model.Faculty;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface FacultyRepository extends JpaRepository<Faculty, Long> {
+
+    Faculty findByUserId(Long userId);
+
+}
