@@ -199,10 +199,3 @@ src/main/java/net/etfbl/Project/
 ├── security/      JWT filter, token utility, security config
 └── services/      Business logic, Gemini integration, PDF and CSV handling
 ```
-
-## Known issues / TODO
-
-- **Old secrets are in git history.** The first commit contains the DB password and the old JWT key. The JWT key has been replaced, so the old one is useless. If the repo is public, change the DB password.
-- **MariaDB and `ddl-auto`.** See the Database schema note above. Switching to the MariaDB JDBC driver (`org.mariadb.jdbc:mariadb-java-client`) would fix it.
-- **Recommendations are not cached.** Each call to `/recommendations` queries Gemini again. The previous results are replaced, so rows don't pile up.
-- **Tests are minimal.** There's only the context-load test, and it needs a database and `jwt.secret`.
