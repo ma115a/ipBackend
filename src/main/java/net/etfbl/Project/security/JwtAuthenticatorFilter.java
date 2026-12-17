@@ -18,6 +18,8 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class JwtAuthenticatorFilter extends OncePerRequestFilter {
 
+    private static final String PREFIX = "Bearer ";
+
     private final JwtUtil jwtUtil;
 
     public JwtAuthenticatorFilter(JwtUtil jwtUtil) {
@@ -29,27 +31,17 @@ public class JwtAuthenticatorFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
-
-        if (authHeader != null && authHeader.startsWith("Bearer")) {
-            String token = authHeader.substring(7);
-
-            if (jwtUtil.isTokenValid(token) && SecurityContextHolder.getContext().getAuthentication() == null) {
-                String email = jwtUtil.extractEmail(token);
-                String role = jwtUtil.extractRole(token);
-
-                SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + role);
-
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(email, null,
+        if (authHeader != null && authHeader.startsWith(PREFIX)
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
+            AuthUser user = jwtUtil.parse(authHeader.substring(PREFIX.length()));
+            if (user != null) {
+                SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + user.role().name());
+                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(user, null,
                         Collections.singleton(authority));
-
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
                 SecurityContextHolder.getContext().setAuthentication(authToken);
             }
         }
-
         filterChain.doFilter(request, response);
-
     }
-
 }

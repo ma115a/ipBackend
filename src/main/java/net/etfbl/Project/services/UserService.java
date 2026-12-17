@@ -1,6 +1,8 @@
 package net.etfbl.Project.services;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import net.etfbl.Project.config.Errors;
 import org.springframework.stereotype.Service;
 
 import net.etfbl.Project.model.User;
@@ -25,6 +27,15 @@ public class UserService {
     }
 
     public User registerUser(User user) {
+        if (user == null || user.getEmail() == null || user.getEmail().isBlank()
+                || user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {
+            throw Errors.badRequest("Email and password are required!");
+        }
+        if (userRepository.findByEmail(user.getEmail()) != null) {
+            throw Errors.conflict("A user with this email already exists!");
+        }
+        // Never let a request body choose the id: a non-null id would update an existing user.
+        user.setId(null);
         String hashedPassword = passwordEncoder.encode(user.getPasswordHash());
         user.setPasswordHash(hashedPassword);
 

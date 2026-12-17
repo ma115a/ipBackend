@@ -1,26 +1,29 @@
 package net.etfbl.Project.controller;
 
+import java.util.Map;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import net.etfbl.Project.config.Errors;
 import net.etfbl.Project.dto.AuthResponse;
 import net.etfbl.Project.dto.ChangePasswordRequest;
 import net.etfbl.Project.dto.LoginRequest;
 import net.etfbl.Project.model.Company;
 import net.etfbl.Project.model.Faculty;
+import net.etfbl.Project.model.Role;
 import net.etfbl.Project.model.Student;
-import net.etfbl.Project.security.JwtUtil;
+import net.etfbl.Project.security.AuthUser;
 import net.etfbl.Project.services.AuthService;
 import net.etfbl.Project.services.CompanyService;
 import net.etfbl.Project.services.FacultyService;
 import net.etfbl.Project.services.StudentService;
-import net.etfbl.Project.services.UserService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -30,38 +33,38 @@ public class AuthController {
     private final FacultyService facultyService;
     private final StudentService studentService;
     private final AuthService authService;
-    private final JwtUtil jwtUtil;
 
     public AuthController(CompanyService companyService, FacultyService facultyService, StudentService studentService,
-            AuthService authService, JwtUtil jwtUtil) {
+            AuthService authService) {
         this.companyService = companyService;
         this.facultyService = facultyService;
         this.studentService = studentService;
         this.authService = authService;
-        this.jwtUtil = jwtUtil;
     }
 
+    /** Public: companies sign up themselves and stay unapproved until faculty approves them. */
     @PostMapping("/register-company")
     public ResponseEntity<Company> registerCompany(@RequestBody Company company) {
-        Company registeredCompany = companyService.registerCompany(company);
-
-        return ResponseEntity.ok(registeredCompany);
+        return ResponseEntity.ok(companyService.registerCompany(company));
     }
 
+    /**
+     * Open only while no faculty account exists (to create the first one). After that, only a
+     * logged-in faculty member can add more.
+     */
     @PostMapping("/register-faculty")
-    public ResponseEntity<Faculty> registerFaculty(@RequestBody Faculty faculty) {
-
-        Faculty registeredFaculty = facultyService.registerFaculty(faculty);
-        return ResponseEntity.ok(registeredFaculty);
-
+    public ResponseEntity<Faculty> registerFaculty(@AuthenticationPrincipal AuthUser caller,
+            @RequestBody Faculty faculty) {
+        boolean callerIsFaculty = caller != null && caller.is(Role.FACULTY);
+        if (facultyService.anyFacultyExists() && !callerIsFaculty) {
+            throw Errors.forbidden("Only faculty members can register new faculty accounts!");
+        }
+        return ResponseEntity.ok(facultyService.registerFaculty(faculty));
     }
 
     @PostMapping("/register-student")
     public ResponseEntity<Student> registerStudent(@RequestBody Student student) {
-        Student registeredStudent = studentService.registerStudent(student);
-
-        return ResponseEntity.ok(registeredStudent);
-
+        return ResponseEntity.ok(studentService.registerStudent(student));
     }
 
     @PostMapping("/login")
@@ -70,27 +73,24 @@ public class AuthController {
             AuthResponse response = authService.authenticate(loginRequest);
             return ResponseEntity.ok(response);
         } catch (BadCredentialsException e) {
-            return ResponseEntity.status(401).body(e.getMessage());
+            return ResponseEntity.status(401).body(Map.of("error", e.getMessage()));
         } catch (DisabledException e) {
-            return ResponseEntity.status(403).body(e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.status(500).body(e.getMessage());
+            return ResponseEntity.status(403).body(Map.of("error", e.getMessage()));
         }
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<String> changePassword(@RequestHeader("Authorization") String authToken,
+    public ResponseEntity<Map<String, String>> changePassword(@AuthenticationPrincipal AuthUser caller,
             @RequestBody ChangePasswordRequest request) {
-
-        String token = authToken.substring(7);
-        request.setEmail(jwtUtil.extractEmail(token));
-
-        boolean success = authService.changePassword(request);
-        if (success) {
-            return ResponseEntity.ok("{\"message\": \"Lozinka uspješno promijenjena.\"}");
-        } else {
-            return ResponseEntity.badRequest().body("{\"message\": \"Stara lozinka nije ispravna.\"}");
+        if (request.getNewPassword() == null || request.getNewPassword().isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Nova lozinka ne smije biti prazna."));
         }
+        request.setEmail(caller.email());
+
+        if (authService.changePassword(request)) {
+            return ResponseEntity.ok(Map.of("message", "Lozinka uspješno promijenjena."));
+        }
+        return ResponseEntity.badRequest().body(Map.of("message", "Stara lozinka nije ispravna."));
     }
 
 }

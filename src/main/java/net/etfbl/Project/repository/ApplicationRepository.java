@@ -19,4 +19,14 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
 
     boolean existsByStudentIdAndInternshipId(Long studentId, Long internshipId);
 
+    List<Application> findByStatus(net.etfbl.Project.model.ApplicationStatus status);
+
+    boolean existsByStudentIdAndInternshipIdAndStatus(Long studentId, Long internshipId,
+            net.etfbl.Project.model.ApplicationStatus status);
+
+    boolean existsByStudentIdAndInternshipCompanyId(Long studentId, Long companyId);
+
+    void deleteByStudentId(Long studentId);
+
+    void deleteByInternshipId(Long internshipId);
 }

@@ -12,4 +12,7 @@ import net.etfbl.Project.model.DailyLog;
 public interface DailyLogRepository extends JpaRepository<DailyLog, Long> {
     List<DailyLog> findByStudentIdAndInternshipId(Long studentId, Long internshipId);
 
+    void deleteByStudentId(Long studentId);
+
+    void deleteByInternshipId(Long internshipId);
 }

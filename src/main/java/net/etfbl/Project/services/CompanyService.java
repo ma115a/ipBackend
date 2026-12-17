@@ -1,5 +1,8 @@
 package net.etfbl.Project.services;
 
+import net.etfbl.Project.config.Errors;
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -7,18 +10,17 @@ import net.etfbl.Project.model.Company;
 import net.etfbl.Project.model.Role;
 import net.etfbl.Project.model.User;
 import net.etfbl.Project.repository.CompanyRepository;
-import net.etfbl.Project.repository.UserRepository;
 
 @Service
 @Transactional
 public class CompanyService {
 
     private final CompanyRepository companyRepository;
-    private final UserRepository userRepository;
+    private final UserService userService;
 
-    public CompanyService(CompanyRepository companyRepository, UserRepository userRepository) {
+    public CompanyService(CompanyRepository companyRepository, UserService userService) {
         this.companyRepository = companyRepository;
-        this.userRepository = userRepository;
+        this.userService = userService;
     }
 
     public Company findByUserId(Long userId) {
@@ -30,10 +32,24 @@ public class CompanyService {
                 .orElseThrow(() -> new RuntimeException("Company with the id: " + companyId + " not found"));
     }
 
+    public List<Company> getAllCompanies() {
+        return companyRepository.findAll();
+    }
+
+    public Company toggleApproval(Long companyId) {
+        Company company = findById(companyId);
+        company.setApproved(!company.isApproved());
+        return companyRepository.save(company);
+    }
+
     public Company registerCompany(Company company) {
         User user = company.getUser();
+        company.setId(null);
+        if (user == null) {
+            throw Errors.badRequest("User data is required!");
+        }
         user.setRole(Role.COMPANY);
-        User savedUser = userRepository.save(user);
+        User savedUser = userService.registerUser(user);
         company.setUser(savedUser);
         company.setApproved(false);
         return companyRepository.save(company);

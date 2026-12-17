@@ -17,4 +17,7 @@ public interface InternshipRepository extends JpaRepository<Internship, Long> {
 
     @Query("SELECT i FRom Internship i JOIN FETCH i.company")
     List<Internship> findAllWithCompany();
+
+    @Query("SELECT i FROM Internship i WHERE i.isActive = true AND i.id NOT IN (SELECT a.internship.id FROM Application a WHERE a.student.id = :studentId)")
+    List<Internship> findAvailableInternships(Long studentId);
 }

@@ -1,0 +1,5 @@
+# Copy to application-local.properties (gitignored) and fill in.
+spring.datasource.password = your-db-password
+# At least 32 characters, e.g. the output of: openssl rand -base64 48
+jwt.secret = change-me-to-a-long-random-string-of-32-plus-chars
+gemini.api.key = your-gemini-api-key

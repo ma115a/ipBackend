@@ -14,10 +14,15 @@ public class PdfService {
 
     public byte[] generateEuropassPdf(Student student) throws Exception {
         String html = generateHtmlTemplate(student);
+        // Trailing slash matters: without it the image would resolve against the parent folder.
         String baseUri = FileSystems.getDefault()
-                .getPath("uploads/cv_images")
+                .getPath(StudentService.UPLOAD_DIR)
+                .toAbsolutePath()
                 .toUri()
                 .toString();
+        if (!baseUri.endsWith("/")) {
+            baseUri += "/";
+        }
 
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         PdfRendererBuilder builder = new PdfRendererBuilder();
@@ -30,8 +35,11 @@ public class PdfService {
 
     private String generateHtmlTemplate(Student student) {
         String imageHtml = "";
-        if (student.getImagePath() != null && !student.getImagePath().isEmpty()) {
-            imageHtml = "<img src=\"" + student.getImagePath()
+        String image = student.getImagePath();
+        // Only plain file names from the uploads folder; anything else (paths, URLs) is ignored.
+        if (image != null && image.matches("[A-Za-z0-9._-]+")
+                && java.nio.file.Files.isRegularFile(java.nio.file.Paths.get(StudentService.UPLOAD_DIR, image))) {
+            imageHtml = "<img src=\"" + esc(image)
                     + "\" style=\"width: 120px; height: 120px; object-fit: cover; border-radius: 5px; border: 1px solid #ccc;\" />";
         }
 
@@ -54,7 +62,7 @@ public class PdfService {
                 "<table class='header-table'>" +
                 "<tr>" +
                 "<td style='width: 130px;'>" + imageHtml + "</td>" +
-                "<td class='header-name'>" + student.getFirstName() + " " + student.getLastName() + "</td>" +
+                "<td class='header-name'>" + esc(student.getFirstName()) + " " + esc(student.getLastName()) + "</td>" +
                 "</tr>" +
                 "</table>" +
 
@@ -63,17 +71,17 @@ public class PdfService {
                 "<tr>" +
                 "<td class=\"left-col\">" +
                 "<div class=\"section-title\">Skills</div>" +
-                "<p>" + (student.getSkills() != null ? student.getSkills() : "") + "</p>" +
+                "<p>" + text(student.getSkills()) + "</p>" +
                 "<div class=\"section-title\">Interests</div>" +
-                "<p>" + (student.getInterests() != null ? student.getInterests() : "") + "</p>" +
+                "<p>" + text(student.getInterests()) + "</p>" +
                 "</td>" +
                 "<td class=\"right-col\">" +
                 "<div class=\"section-title\">Personal description</div>" +
-                "<p>" + (student.getCvText() != null ? student.getCvText() : "") + "</p>" +
+                "<p>" + text(student.getCvText()) + "</p>" +
                 "<div class=\"section-title\">Education</div>" +
-                "<p>" + (student.getEducationDetails() != null ? student.getEducationDetails() : "") + "</p>" +
+                "<p>" + text(student.getEducationDetails()) + "</p>" +
                 "<div class=\"section-title\">Work Experience</div>" +
-                "<p>" + (student.getWorkExperience() != null ? student.getWorkExperience() : "") + "</p>" +
+                "<p>" + text(student.getWorkExperience()) + "</p>" +
                 "</td>" +
                 "</tr>" +
                 "</table>" +
@@ -82,4 +90,17 @@ public class PdfService {
                 "</html>";
     }
 
+    /** Escapes text for the XHTML template (OpenHTMLtoPDF fails on a bare '&' or '<'). */
+    private static String esc(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&#39;");
+    }
+
+    /** Escaped text with line breaks preserved. */
+    private static String text(String value) {
+        return esc(value).replace("\r\n", "\n").replace("\n", "<br/>");
+    }
 }
